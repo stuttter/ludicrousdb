@@ -9,7 +9,7 @@ Tags:              database, mysql, performance, scaling, wpdb
 Requires PHP:      7.4
 Requires at least: 6.4
 Tested up to:      7.2
-Stable tag:        5.3.1
+Stable tag:        5.3.2
 
 LudicrousDB is an advanced database interface for WordPress that supports replication, failover, load balancing, and partitioning.
 
@@ -81,6 +81,11 @@ One way LudicrousDB differs from WPDB is that LudicrousDB does not attempt to co
 Since LudicrousDB attempts a connection only when a query is made, your WordPress installation will not kill the site with a database error, but will let the code decide what to do next on an unsuccessful query. If you want to do something different, like setting a custom error page or kill the site, you need to define the 'db_connection_error' callback in your db-config.php.
 
 == Changelog ==
+
+= 5.3.2 =
+* Initialize connection query counts before connection callbacks run.
+* Route locking reads to writable database servers.
+* Declare compatibility with WordPress 7.2.
 
 = 5.3.1 =
 * Preserve explicit charset and collation settings during initialization.
