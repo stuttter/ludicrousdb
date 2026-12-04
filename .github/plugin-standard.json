@@ -5,7 +5,7 @@
   "risk": "critical",
   "minimum_php": "7.4",
   "minimum_wordpress": "6.4",
-  "tested_wordpress": "7.1",
+  "tested_wordpress": "7.2",
   "wordpress_org": false,
   "multisite": true,
   "release_branch": "master",
