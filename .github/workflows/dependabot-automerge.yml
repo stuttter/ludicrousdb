@@ -1,0 +1,25 @@
+# Managed by stuttter/.github fleet standards. Do not edit locally.
+name: Dependabot auto-merge
+
+on:
+  workflow_run:
+    workflows:
+      - Plugin CI
+    types:
+      - completed
+
+permissions:
+  actions: read
+  checks: read
+  contents: write
+  pull-requests: write
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.pull_requests[0] != null &&
+      github.event.workflow_run.pull_requests[0].head.repo.id == github.event.repository.id
+    uses: stuttter/.github/.github/workflows/wordpress-plugin-dependabot-automerge.yml@76f721530a68c281a460d0314276de57c28c4349

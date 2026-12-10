@@ -1,18 +1,27 @@
 # Managed by stuttter/.github fleet standards. Do not edit locally.
 name: Plugin CI
+run-name: >-
+  ${{ github.event_name == 'repository_dispatch'
+      && format('Plugin CI for {0}', github.event.client_payload.merge_commit)
+      || github.event.pull_request.title
+      || github.event.head_commit.message
+      || 'Plugin CI' }}
 
 on:
   pull_request:
   push:
     branches:
       - "master"
+  repository_dispatch:
+    types:
+      - dependabot-post-merge-ci
 
 permissions:
   contents: read
 
 jobs:
   validate:
-    uses: stuttter/.github/.github/workflows/wordpress-plugin-ci.yml@664f191f45d3865265e3fb9bf3b228d3f4dfd859
+    uses: stuttter/.github/.github/workflows/wordpress-plugin-ci.yml@76f721530a68c281a460d0314276de57c28c4349
     with:
       php-versions: '["7.4","8.0","8.2","8.4"]'
       quality-php-version: '8.4'
