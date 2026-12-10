@@ -22,4 +22,4 @@ jobs:
       github.event.workflow_run.actor.login == 'dependabot[bot]' &&
       github.event.workflow_run.pull_requests[0] != null &&
       github.event.workflow_run.pull_requests[0].head.repo.id == github.event.repository.id
-    uses: stuttter/.github/.github/workflows/wordpress-plugin-dependabot-automerge.yml@76f721530a68c281a460d0314276de57c28c4349
+    uses: stuttter/.github/.github/workflows/wordpress-plugin-dependabot-automerge.yml@2c224420a0b4762b7acf218b63e4dda8e726f3a3
