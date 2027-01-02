@@ -852,6 +852,38 @@ class LudicrousDB extends wpdb {
 	}
 
 	/**
+	 * Keep wpdb diagnostics for an individual attempt without counting a failed query.
+	 *
+	 * @param string $message Connection or replication lag diagnostic.
+	 * @return void
+	 */
+	private function print_recoverable_error( $message ) {
+		global $EZSQL_ERROR;
+
+		$previous   = $EZSQL_ERROR ?? array();
+		$diagnostic = array(
+			'query'     => $this->last_query,
+			'error_str' => $message,
+		);
+
+		try {
+			$this->print_error( $message );
+		} finally {
+			// Remove only wpdb's entry. A logger may have run another query.
+			foreach ( array_diff_key( $EZSQL_ERROR ?? array(), $previous ) as $key => $entry ) {
+				if ( $entry === $diagnostic ) {
+					if ( array_key_last( $EZSQL_ERROR ) === $key ) {
+						array_pop( $EZSQL_ERROR );
+					} else {
+						unset( $EZSQL_ERROR[ $key ] );
+					}
+					break;
+				}
+			}
+		}
+	}
+
+	/**
 	 * Figure out which db server should handle the query, and connect to it.
 	 *
 	 * @since 1.0.0
@@ -1311,7 +1343,7 @@ class LudicrousDB extends wpdb {
 						$success                = false;
 						$msg                    = "Replication lag of {$this->lag}s on {$host_and_port} ({$dbhname})";
 
-						$this->print_error( $msg );
+						$this->print_recoverable_error( $msg );
 
 						continue;
 
@@ -1368,7 +1400,7 @@ class LudicrousDB extends wpdb {
 						? $lagged_status
 						: DB_LAG_UNKNOWN );
 
-				$this->print_error( $msg );
+				$this->print_recoverable_error( $msg );
 			}
 
 			// Maybe bail if we have tried all the servers and none of them
@@ -2480,6 +2512,9 @@ class LudicrousDB extends wpdb {
 			$this->dbh = $this->db_connect( $query );
 
 			if ( ! $this->dbh_type_check( $this->dbh ) ) {
+				// Count the failed query once, after all attempts and any reconnects.
+				$this->last_query = $query;
+				$this->print_error( 'No usable database connection for this query.' );
 				$this->run_query_log_callbacks( $query, $retval );
 
 				return false;

@@ -133,6 +133,21 @@ class wpdb {
 	}
 
 	/**
+	 * Match the error wpdb records even when display is suppressed.
+	 *
+	 * @param string $str Error message.
+	 */
+	public function print_error( $str = '' ) {
+		global $EZSQL_ERROR;
+
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Mirror wpdb::print_error() in the isolated bootstrap.
+		$EZSQL_ERROR[] = array(
+			'query'     => $this->last_query,
+			'error_str' => $str,
+		);
+	}
+
+	/**
 	 * Record database error handling without terminating the test process.
 	 *
 	 * @param string $message Error message.
