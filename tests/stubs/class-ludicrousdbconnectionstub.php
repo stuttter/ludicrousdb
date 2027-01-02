@@ -38,6 +38,28 @@ class LudicrousDBConnectionStub extends LudicrousDB {
 	public $nested_error = '';
 
 	/**
+	 * Failed queries visible at the connection failure callback.
+	 *
+	 * @var array
+	 */
+	public $errors_at_callback = array();
+
+	/**
+	 * Capture errors before a callback can stop the request.
+	 *
+	 * @param string $group Callback group.
+	 * @param mixed  $args  Arguments passed to the callback.
+	 * @return mixed
+	 */
+	public function run_callbacks( $group = '', $args = null ) {
+		if ( 'db_connection_error' === $group ) {
+			$this->errors_at_callback = $GLOBALS['EZSQL_ERROR'] ?? array();
+		}
+
+		return parent::run_callbacks( $group, $args );
+	}
+
+	/**
 	 * Whether bail() should stop execution as wp_die() would.
 	 *
 	 * @var bool

@@ -89,6 +89,7 @@ final class ConnectionErrorTest extends TestCase {
 		$this->assertFalse( $database->db_connect( false ) );
 		$this->assertCount( 3, $database->diagnostics );
 		$this->assertSame( array(), $database->bail_calls );
+		$this->assertSame( array(), $database->errors_at_callback );
 		$this->assertEmpty( $EZSQL_ERROR );
 	}
 
@@ -104,6 +105,7 @@ final class ConnectionErrorTest extends TestCase {
 		$this->assertFalse( $database->query( $query ) );
 		$this->assertSame( 3, $database->attempts );
 		$this->assertCount( 1, $database->bail_calls );
+		$this->assertSame( $EZSQL_ERROR, $database->errors_at_callback );
 		$this->assertCount( 1, $EZSQL_ERROR );
 		$this->assertSame( $query, $EZSQL_ERROR[0]['query'] );
 		$this->assertSame( 'No usable database connection for this query.', $EZSQL_ERROR[0]['error_str'] );

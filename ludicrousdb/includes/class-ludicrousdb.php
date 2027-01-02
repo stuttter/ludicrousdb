@@ -1459,15 +1459,16 @@ class LudicrousDB extends wpdb {
 					'dbhname'   => $dbhname,
 				);
 
-				$this->run_callbacks( 'db_connection_error', $callback_data );
-
-				if ( ! $allow_bail ) {
-					return false;
+				// A connection error callback may stop the request before bail().
+				if ( $allow_bail ) {
+					$this->record_connection_failure( $query );
 				}
 
-				$this->record_connection_failure( $query );
+				$this->run_callbacks( 'db_connection_error', $callback_data );
 
-				return $this->bail( "Unable to connect to {$host}:{$port} to {$operation} table '{$this->table}' ({$dataset})" );
+				return $allow_bail
+					? $this->bail( "Unable to connect to {$host}:{$port} to {$operation} table '{$this->table}' ({$dataset})" )
+					: false;
 			}
 
 			break;
