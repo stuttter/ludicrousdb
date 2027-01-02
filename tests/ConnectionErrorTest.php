@@ -17,6 +17,8 @@ final class ConnectionErrorTest extends TestCase {
 	 * Supply the request fields used in connection diagnostics.
 	 */
 	protected function setUp(): void {
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- PHPUnit restores the prior list after each test.
+		$GLOBALS['EZSQL_ERROR'] = array();
 		$_SERVER['HTTP_HOST']   = 'example.test';
 		$_SERVER['REQUEST_URI'] = '/';
 	}
@@ -104,7 +106,45 @@ final class ConnectionErrorTest extends TestCase {
 		$this->assertCount( 1, $database->bail_calls );
 		$this->assertCount( 1, $EZSQL_ERROR );
 		$this->assertSame( $query, $EZSQL_ERROR[0]['query'] );
-		$this->assertNotEmpty( $EZSQL_ERROR[0]['error_str'] );
+		$this->assertSame( 'No usable database connection for this query.', $EZSQL_ERROR[0]['error_str'] );
+	}
+
+	/**
+	 * WordPress may terminate before db_connect() can return to query().
+	 */
+	public function test_query_error_precedes_a_terminating_bail() {
+		global $EZSQL_ERROR;
+
+		$database                    = $this->database( 3 );
+		$database->terminate_on_bail = true;
+		$query                       = 'SELECT ID FROM wp_posts';
+
+		try {
+			$database->query( $query );
+			$this->fail( 'Expected the final connection failure to bail.' );
+		} catch ( RuntimeException $exception ) {
+			$this->assertStringContainsString( 'Unable to connect', $exception->getMessage() );
+		}
+
+		$this->assertCount( 1, $EZSQL_ERROR );
+		$this->assertSame( $query, $EZSQL_ERROR[0]['query'] );
+	}
+
+	/**
+	 * A reconnect may pass the original query through several nonfatal attempts.
+	 */
+	public function test_reconnect_with_query_text_is_still_a_probe() {
+		global $EZSQL_ERROR;
+
+		$database                    = $this->database( 2 );
+		$database->reconnect_retries = 2;
+		$database->reconnect_sleep   = 0;
+		$database->last_query        = 'SELECT ID FROM wp_posts';
+
+		$this->assertTrue( $database->check_connection( false, false, $database->last_query ) );
+		$this->assertSame( 3, $database->attempts );
+		$this->assertCount( 2, $database->diagnostics );
+		$this->assertEmpty( $EZSQL_ERROR );
 	}
 
 	/**

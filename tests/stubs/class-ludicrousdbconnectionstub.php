@@ -38,6 +38,30 @@ class LudicrousDBConnectionStub extends LudicrousDB {
 	public $nested_error = '';
 
 	/**
+	 * Whether bail() should stop execution as wp_die() would.
+	 *
+	 * @var bool
+	 */
+	public $terminate_on_bail = false;
+
+	/**
+	 * Simulate a terminating wpdb error without ending the test process.
+	 *
+	 * @param string $message Error message.
+	 * @param string $error_code Error code.
+	 * @return false
+	 * @throws RuntimeException When the connection failure terminates the request.
+	 */
+	public function bail( $message, $error_code = '500' ) {
+		if ( $this->terminate_on_bail ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- The test inspects the original bail message.
+			throw new RuntimeException( $message );
+		}
+
+		return parent::bail( $message, $error_code );
+	}
+
+	/**
 	 * Record diagnostics independently of the query error list.
 	 *
 	 * @param string $str Error message.

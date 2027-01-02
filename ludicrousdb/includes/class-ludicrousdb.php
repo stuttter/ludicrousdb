@@ -224,6 +224,13 @@ class LudicrousDB extends wpdb {
 	public $send_reads_to_primaries = array();
 
 	/**
+	 * Query waiting for a connection, cleared when its failure is recorded.
+	 *
+	 * @var string|null
+	 */
+	private $connecting_query = null;
+
+	/**
 	 * The log of db connections made and the time each one took.
 	 *
 	 * @var array Default empty array.
@@ -884,6 +891,22 @@ class LudicrousDB extends wpdb {
 	}
 
 	/**
+	 * Count a connection failure once, even if bail() terminates the request.
+	 *
+	 * @param string $query SQL that could not obtain a connection.
+	 * @return void
+	 */
+	private function record_connection_failure( $query ) {
+		if ( $this->connecting_query !== $query ) {
+			return;
+		}
+
+		$this->connecting_query = null;
+		$this->last_query       = $query;
+		$this->print_error( 'No usable database connection for this query.' );
+	}
+
+	/**
 	 * Figure out which db server should handle the query, and connect to it.
 	 *
 	 * @since 1.0.0
@@ -1438,9 +1461,13 @@ class LudicrousDB extends wpdb {
 
 				$this->run_callbacks( 'db_connection_error', $callback_data );
 
-				return $allow_bail
-					? $this->bail( "Unable to connect to {$host}:{$port} to {$operation} table '{$this->table}' ({$dataset})" )
-					: false;
+				if ( ! $allow_bail ) {
+					return false;
+				}
+
+				$this->record_connection_failure( $query );
+
+				return $this->bail( "Unable to connect to {$host}:{$port} to {$operation} table '{$this->table}' ({$dataset})" );
 			}
 
 			break;
@@ -1450,9 +1477,13 @@ class LudicrousDB extends wpdb {
 		$this->forget_connection_charset( $this->dbhs[ $dbhname ] );
 		if ( false === $this->set_charset( $this->dbhs[ $dbhname ] ) ) {
 			$this->disconnect( $dbhname );
-			return $allow_bail
-				? $this->bail( 'Unable to verify the database connection charset.' )
-				: false;
+			if ( ! $allow_bail ) {
+				return false;
+			}
+
+			$this->record_connection_failure( $query );
+
+			return $this->bail( 'Unable to verify the database connection charset.' );
 		}
 
 		$this->dbh                      = $this->dbhs[ $dbhname ]; // needed by $wpdb->_real_escape()
@@ -2199,6 +2230,7 @@ class LudicrousDB extends wpdb {
 			) . "</p>\n";
 
 		// We weren't able to reconnect, so we better bail.
+		$this->record_connection_failure( $query );
 		$this->bail( $message, 'db_connect_fail' );
 
 		// Call dead_db() if bail didn't die, because this database is no more.
@@ -2509,12 +2541,20 @@ class LudicrousDB extends wpdb {
 			$this->last_found_rows_result = null;
 			$elapsed                      = 0;
 		} else {
-			$this->dbh = $this->db_connect( $query );
+			// Keep an outer query intact if a connection callback runs another query.
+			$previous_query         = $this->connecting_query;
+			$this->connecting_query = $query;
+			try {
+				$this->dbh = $this->db_connect( $query );
+				$connected = $this->dbh_type_check( $this->dbh );
+				if ( ! $connected ) {
+					$this->record_connection_failure( $query );
+				}
+			} finally {
+				$this->connecting_query = $previous_query;
+			}
 
-			if ( ! $this->dbh_type_check( $this->dbh ) ) {
-				// Count the failed query once, after all attempts and any reconnects.
-				$this->last_query = $query;
-				$this->print_error( 'No usable database connection for this query.' );
+			if ( ! $connected ) {
 				$this->run_query_log_callbacks( $query, $retval );
 
 				return false;
